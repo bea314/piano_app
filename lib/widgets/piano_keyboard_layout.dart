@@ -25,11 +25,16 @@ class PianoKeyboardLayout {
   static const double miniMapHeight = 28;
   static const double navStripHeight = 40;
 
-  /// Badge fills most of the white-key face width.
+  /// Badge fills most of the white-key face width, but stays compact in height
+  /// (tight pill around the letters near the bottom of the key).
   static const double badgeWidthFactor = 0.78;
-  static const double badgeFontFactor = 0.34;
+  static const double badgeFontFactor = 0.32;
   static const double badgeMinFontSize = 13;
-  static const double badgeMaxFontSize = 24;
+  static const double badgeMaxFontSize = 22;
+  static const double badgeMinHeight = 28;
+  static const double badgeMaxHeight = 44;
+  /// Badge must never cover more than this fraction of white-key height.
+  static const double badgeMaxHeightFraction = 0.18;
 
   static bool isPortrait(double width, double height) => height > width;
 
@@ -105,6 +110,18 @@ class PianoKeyboardLayout {
   static double badgeFontSize(double whiteKeyWidth) =>
       (whiteKeyWidth * badgeFontFactor)
           .clamp(badgeMinFontSize, badgeMaxFontSize);
+
+  /// Compact pill height for the note badge (letters + tight padding only).
+  static double badgeHeight({
+    required double whiteKeyWidth,
+    required double whiteKeyHeight,
+  }) {
+    final fromFont = badgeFontSize(whiteKeyWidth) * 1.55;
+    final cappedByKey = whiteKeyHeight * badgeMaxHeightFraction;
+    return fromFont
+        .clamp(badgeMinHeight, badgeMaxHeight)
+        .clamp(0.0, cappedByKey);
+  }
 
   /// Horizontal center of a black key relative to the white-key row origin.
   static double blackKeyLeft({

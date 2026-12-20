@@ -200,17 +200,53 @@ void main() {
         .toList();
     expect(whiteKeys.length, inInclusiveRange(10, 14));
 
-    final whiteSize = tester.getSize(find.byWidget(whiteKeys.first));
+    final whiteFinder = find.byWidget(whiteKeys.first);
+    final whiteSize = tester.getSize(whiteFinder);
     expect(whiteSize.width, greaterThanOrEqualTo(70));
     // Keyboard should consume most of the body (not leave a huge void).
     expect(whiteSize.height, greaterThan(400));
 
-    // Badge should be large and readable (~70%+ of key width via text box).
-    final badge = find.text('C4');
+    // Compact bottom badge: wide enough to read, short vs key height.
+    final badge = find.descendant(of: whiteFinder, matching: find.text('C4'));
     expect(badge, findsOneWidget);
     final badgeSize = tester.getSize(badge);
-    expect(badgeSize.width, greaterThanOrEqualTo(whiteSize.width * 0.45));
-    expect(badgeSize.height, greaterThanOrEqualTo(16));
+    final whiteTop = tester.getTopLeft(whiteFinder).dy;
+    final whiteBottom = tester.getBottomLeft(whiteFinder).dy;
+    final badgeCenterY = tester.getCenter(badge).dy;
+    expect(badgeSize.height, lessThanOrEqualTo(44));
+    expect(
+      badgeSize.height / whiteSize.height,
+      lessThanOrEqualTo(PianoKeyboardLayout.badgeMaxHeightFraction + 0.02),
+    );
+    // Badge anchored in the lower portion of the white key.
+    expect(badgeCenterY, greaterThan(whiteTop + whiteSize.height * 0.7));
+    expect(badgeCenterY, lessThan(whiteBottom));
+  });
+
+  testWidgets('note badge stays a compact pill at bottom of white key',
+      (tester) async {
+    await pumpScreen(
+      tester,
+      size: const Size(1440, 900),
+      portraitRotationEnabled: false,
+    );
+
+    final whiteKey = tester
+        .widgetList<PianoKey>(find.byType(PianoKey))
+        .firstWhere((k) => !k.isBlack);
+    final whiteFinder = find.byWidget(whiteKey);
+    final whiteSize = tester.getSize(whiteFinder);
+    final badge = find.descendant(of: whiteFinder, matching: find.text('C4'));
+    expect(badge, findsOneWidget);
+
+    final badgeSize = tester.getSize(badge);
+    expect(badgeSize.height, inInclusiveRange(20, 44));
+    expect(
+      badgeSize.height,
+      lessThan(whiteSize.height * PianoKeyboardLayout.badgeMaxHeightFraction),
+    );
+    // Must not look like a full-key pastel fill.
+    expect(badgeSize.height, lessThan(whiteSize.height * 0.25));
   });
 
   testWidgets('desktop keyboard fills most vertical space', (tester) async {

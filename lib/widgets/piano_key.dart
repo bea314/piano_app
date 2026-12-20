@@ -141,22 +141,25 @@ class _WhiteKey extends StatelessWidget {
                   if (hide) return const SizedBox.shrink();
                   final badgeW = (constraints.maxWidth * 0.78)
                       .clamp(24.0, constraints.maxWidth - 4);
-                  final fontSize = (constraints.maxWidth * 0.34)
-                      .clamp(13.0, 24.0);
-                  final padV = (fontSize * 0.28).clamp(3.0, 8.0);
-                  final bottom = (constraints.maxHeight * 0.04)
-                      .clamp(6.0, 14.0);
+                  final fontSize = (constraints.maxWidth * 0.32)
+                      .clamp(13.0, 22.0);
+                  // Compact pill: height wraps letters only — never stretch.
+                  final badgeH = (fontSize * 1.55)
+                      .clamp(28.0, 44.0)
+                      .clamp(0.0, constraints.maxHeight * 0.18);
+                  final bottom = (constraints.maxHeight * 0.035)
+                      .clamp(8.0, 16.0);
                   return Align(
                     alignment: Alignment.bottomCenter,
                     child: Padding(
                       padding: EdgeInsets.only(bottom: bottom),
                       child: SizedBox(
                         width: badgeW,
+                        height: badgeH,
                         child: _NoteBadge(
                           label: label!,
                           color: badgeColor,
                           fontSize: fontSize,
-                          verticalPadding: padV,
                         ),
                       ),
                     ),
@@ -295,26 +298,21 @@ class _NoteBadge extends StatelessWidget {
   final String label;
   final Color color;
   final double fontSize;
-  final double verticalPadding;
 
   const _NoteBadge({
     required this.label,
     required this.color,
     required this.fontSize,
-    required this.verticalPadding,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      alignment: Alignment.center,
-      padding: EdgeInsets.symmetric(
-        horizontal: 4,
-        vertical: verticalPadding,
-      ),
+    // Do NOT use Container(alignment:) here — with bounded max height from
+    // the Stack it expands and paints the pastel over the whole white key.
+    return DecoratedBox(
       decoration: BoxDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(fontSize * 0.45),
+        borderRadius: BorderRadius.circular(fontSize * 0.4),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.14),
@@ -323,17 +321,20 @@ class _NoteBadge extends StatelessWidget {
           ),
         ],
       ),
-      child: Text(
-        label,
-        textAlign: TextAlign.center,
-        maxLines: 1,
-        overflow: TextOverflow.clip,
-        style: TextStyle(
-          color: PianoTheme.badgeText,
-          fontWeight: FontWeight.w800,
-          fontSize: fontSize,
-          height: 1.05,
-          letterSpacing: 0.15,
+      child: Center(
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.clip,
+          style: TextStyle(
+            color: PianoTheme.badgeText,
+            fontWeight: FontWeight.w800,
+            fontSize: fontSize,
+            height: 1.0,
+            letterSpacing: 0.15,
+          ),
         ),
       ),
     );

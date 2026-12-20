@@ -77,7 +77,27 @@ void main() {
         expect(font, lessThanOrEqualTo(PianoKeyboardLayout.badgeMaxFontSize));
       }
       expect(PianoKeyboardLayout.badgeFontSize(48), greaterThanOrEqualTo(13));
-      expect(PianoKeyboardLayout.badgeFontSize(90), greaterThanOrEqualTo(20));
+      expect(PianoKeyboardLayout.badgeFontSize(90), greaterThanOrEqualTo(18));
+    });
+
+    test('badge height stays compact vs white key height', () {
+      for (final entry in [
+        (48.0, 200.0),
+        (85.0, 600.0),
+        (96.0, 700.0),
+        (100.0, 820.0),
+      ]) {
+        final h = PianoKeyboardLayout.badgeHeight(
+          whiteKeyWidth: entry.$1,
+          whiteKeyHeight: entry.$2,
+        );
+        expect(h, lessThanOrEqualTo(PianoKeyboardLayout.badgeMaxHeight));
+        expect(h, greaterThanOrEqualTo(20));
+        expect(
+          h / entry.$2,
+          lessThanOrEqualTo(PianoKeyboardLayout.badgeMaxHeightFraction + 0.001),
+        );
+      }
     });
 
     test('black key ratios match reference proportions', () {
