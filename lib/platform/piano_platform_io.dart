@@ -6,7 +6,11 @@ bool get pianoIsMobile => Platform.isIOS || Platform.isAndroid;
 
 Future<void> configurePianoSystemChrome() async {
   if (!pianoIsMobile) return;
-  await SystemChrome.setPreferredOrientations([
+  // Allow portrait and landscape so the in-app portrait-rotation toggle can
+  // present a sideways keyboard on phones held upright.
+  await SystemChrome.setPreferredOrientations(const [
+    DeviceOrientation.portraitUp,
+    DeviceOrientation.portraitDown,
     DeviceOrientation.landscapeLeft,
     DeviceOrientation.landscapeRight,
   ]);
