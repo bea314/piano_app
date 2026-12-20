@@ -1,15 +1,22 @@
 import 'package:flutter/material.dart';
 
 import '../models/piano_keyboard_spec.dart';
+import '../theme/piano_theme.dart';
 import 'piano_key.dart';
 import 'piano_keyboard_layout.dart';
+import 'piano_mini_map.dart';
 
+/// One navigable piano row: mini-map strip + realistic keys for a viewport.
 class PianoKeyboard extends StatelessWidget {
   final Set<int> activeMidis;
   final void Function(int) onKeyDown;
   final void Function(int) onKeyUp;
   final double maxWidth;
   final double maxHeight;
+  final int startWhiteIndex;
+  final ValueChanged<int> onStartWhiteIndexChanged;
+  final bool showLabels;
+  final bool showMiniMap;
 
   const PianoKeyboard({
     super.key,
@@ -18,76 +25,122 @@ class PianoKeyboard extends StatelessWidget {
     required this.onKeyUp,
     required this.maxWidth,
     required this.maxHeight,
+    required this.startWhiteIndex,
+    required this.onStartWhiteIndexChanged,
+    this.showLabels = true,
+    this.showMiniMap = true,
   });
 
   @override
   Widget build(BuildContext context) {
-    final midiRange = PianoKeyboardSpec.midiRange;
-    final whites = midiRange.where(PianoKeyboardSpec.isWhiteKey).toList();
-    final blacks = midiRange.where((m) => !PianoKeyboardSpec.isWhiteKey(m)).toList();
+    final navH = showMiniMap ? PianoKeyboardLayout.navStripHeight : 0.0;
+    final keyAreaHeight =
+        (maxHeight - navH).clamp(0.0, double.infinity);
+    final visibleCount =
+        PianoKeyboardLayout.visibleWhiteKeyCount(maxWidth);
+    final maxStart =
+        PianoKeyboardSpec.maxStartWhiteIndex(visibleCount);
+    final start = startWhiteIndex.clamp(0, maxStart);
+    final whites = PianoKeyboardSpec.whiteMidis
+        .skip(start)
+        .take(visibleCount)
+        .toList(growable: false);
 
-    final totalWhiteKeys = whites.length;
-    final whiteKeyHeight = PianoKeyboardLayout.whiteKeyHeight(maxHeight);
-    final whiteKeyWidth = PianoKeyboardLayout.whiteKeyWidth(maxWidth);
-    final blackKeyWidth = whiteKeyWidth * PianoKeyboardLayout.blackKeyWidthRatio;
+    final whiteKeyWidth =
+        PianoKeyboardLayout.whiteKeyWidth(maxWidth, whites.length);
+    final whiteKeyHeight =
+        PianoKeyboardLayout.whiteKeyHeight(keyAreaHeight);
+    final blackKeyWidth =
+        PianoKeyboardLayout.blackKeyWidth(whiteKeyWidth);
     final blackKeyHeight =
-        whiteKeyHeight * PianoKeyboardLayout.blackKeyHeightRatio;
-    final keyboardWidth = whiteKeyWidth * totalWhiteKeys;
+        PianoKeyboardLayout.blackKeyHeight(whiteKeyHeight);
+    final keyboardWidth = whiteKeyWidth * whites.length;
 
-    final edgeInset = MediaQuery.paddingOf(context).left +
-        MediaQuery.paddingOf(context).right;
+    final firstMidi = whites.first;
+    final lastMidi = whites.last;
+    final blacks = PianoKeyboardSpec.blackMidis
+        .where((m) => m > firstMidi && m < lastMidi)
+        .toList(growable: false);
 
     return SizedBox(
       width: maxWidth,
-      height: whiteKeyHeight,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        padding: EdgeInsets.symmetric(horizontal: edgeInset > 0 ? 4 : 0),
-        child: SizedBox(
-          width: keyboardWidth,
-          height: whiteKeyHeight,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: whites.map((midi) {
-                  return SizedBox(
-                    width: whiteKeyWidth,
-                    height: whiteKeyHeight,
-                    child: PianoKey(
-                      isBlack: false,
-                      active: activeMidis.contains(midi),
-                      label: PianoKeyboardSpec.midiLabel(midi),
-                      color: Colors.blue,
-                      onDown: () => onKeyDown(midi),
-                      onUp: () => onKeyUp(midi),
-                    ),
-                  );
-                }).toList(),
-              ),
-              ...blacks.map((midi) {
-                final pos = whites.indexWhere((w) => w > midi);
-                if (pos <= 0) return const SizedBox.shrink();
-                return Positioned(
-                  left: (pos * whiteKeyWidth) - (blackKeyWidth / 2),
-                  top: 0,
-                  width: blackKeyWidth,
-                  height: blackKeyHeight,
-                  child: PianoKey(
-                    isBlack: true,
-                    active: activeMidis.contains(midi),
-                    label: PianoKeyboardSpec.midiLabel(midi),
-                    color: Colors.indigo,
-                    onDown: () => onKeyDown(midi),
-                    onUp: () => onKeyUp(midi),
+      height: navH + whiteKeyHeight,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (showMiniMap)
+            PianoMiniMap(
+              startWhiteIndex: start,
+              visibleWhiteCount: whites.length,
+              onStartWhiteIndexChanged: onStartWhiteIndexChanged,
+            ),
+          ColoredBox(
+            color: PianoTheme.background,
+            child: SizedBox(
+              width: maxWidth,
+              height: whiteKeyHeight,
+              child: Center(
+                child: SizedBox(
+                  width: keyboardWidth,
+                  height: whiteKeyHeight,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          for (final midi in whites)
+                            SizedBox(
+                              width: whiteKeyWidth,
+                              height: whiteKeyHeight,
+                              child: PianoKey(
+                                isBlack: false,
+                                active: activeMidis.contains(midi),
+                                label: showLabels
+                                    ? PianoKeyboardSpec.whiteKeyLabel(midi)
+                                    : null,
+                                badgeColor:
+                                    PianoKeyboardSpec.octaveBadgeColor(midi),
+                                onDown: () => onKeyDown(midi),
+                                onUp: () => onKeyUp(midi),
+                              ),
+                            ),
+                        ],
+                      ),
+                      for (final midi in blacks)
+                        Builder(
+                          builder: (context) {
+                            final pos =
+                                whites.indexWhere((w) => w > midi);
+                            if (pos <= 0) {
+                              return const SizedBox.shrink();
+                            }
+                            return Positioned(
+                              left: PianoKeyboardLayout.blackKeyLeft(
+                                whiteIndexToRight: pos,
+                                whiteKeyWidth: whiteKeyWidth,
+                                blackKeyWidth: blackKeyWidth,
+                              ),
+                              top: 0,
+                              width: blackKeyWidth,
+                              height: blackKeyHeight,
+                              child: PianoKey(
+                                isBlack: true,
+                                active: activeMidis.contains(midi),
+                                label: null,
+                                onDown: () => onKeyDown(midi),
+                                onUp: () => onKeyUp(midi),
+                              ),
+                            );
+                          },
+                        ),
+                    ],
                   ),
-                );
-              }),
-            ],
+                ),
+              ),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
