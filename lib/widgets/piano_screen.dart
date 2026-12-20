@@ -132,17 +132,20 @@ class _PianoScreenState extends ConsumerState<PianoScreen> {
                       );
                     }
 
-                    return Align(
-                      alignment: Alignment.bottomCenter,
-                      child: PianoKeyboard(
-                        maxWidth: constraints.maxWidth,
-                        maxHeight: constraints.maxHeight,
-                        startWhiteIndex: state.startWhiteIndex,
-                        onStartWhiteIndexChanged: controller.setStartWhiteIndex,
-                        showLabels: state.showLabels,
-                        activeMidis: state.pressedKeys,
-                        onKeyDown: controller.noteOn,
-                        onKeyUp: controller.noteOff,
+                    return SizedBox.expand(
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: PianoKeyboard(
+                          maxWidth: constraints.maxWidth,
+                          maxHeight: constraints.maxHeight,
+                          startWhiteIndex: state.startWhiteIndex,
+                          onStartWhiteIndexChanged:
+                              controller.setStartWhiteIndex,
+                          showLabels: state.showLabels,
+                          activeMidis: state.pressedKeys,
+                          onKeyDown: controller.noteOn,
+                          onKeyUp: controller.noteOff,
+                        ),
                       ),
                     );
                   },

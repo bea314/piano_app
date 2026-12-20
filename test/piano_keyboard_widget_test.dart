@@ -144,7 +144,8 @@ void main() {
   for (final size in [
     const Size(390, 844), // mobile portrait
     const Size(844, 390), // mobile landscape
-    const Size(1024, 768), // tablet
+    const Size(1024, 768), // tablet landscape
+    const Size(768, 1024), // tablet portrait
     const Size(1440, 900), // desktop
   ]) {
     testWidgets(
@@ -162,18 +163,69 @@ void main() {
       expect(find.byType(RotatedBox), findsNothing);
       expect(find.byType(PianoKey), findsWidgets);
 
-      final whiteKey = tester
+      final whiteKeys = tester
           .widgetList<PianoKey>(find.byType(PianoKey))
-          .firstWhere((k) => !k.isBlack);
-      final whiteSize = tester.getSize(find.byWidget(whiteKey));
-      expect(whiteSize.width,
-          greaterThanOrEqualTo(PianoKeyboardLayout.minWhiteKeyWidth - 0.5));
+          .where((k) => !k.isBlack)
+          .toList();
+      expect(
+        whiteKeys.length,
+        greaterThanOrEqualTo(PianoKeyboardLayout.minVisibleWhiteKeys),
+      );
+
+      final whiteSize = tester.getSize(find.byWidget(whiteKeys.first));
+      expect(
+        whiteSize.width,
+        greaterThanOrEqualTo(
+          PianoKeyboardLayout.absoluteMinWhiteKeyWidth - 0.5,
+        ),
+      );
       expect(
         whiteSize.width,
         lessThanOrEqualTo(PianoKeyboardLayout.maxWhiteKeyWidth + 0.5),
       );
     });
   }
+
+  testWidgets('iPad landscape fills height with chunky wide keys',
+      (tester) async {
+    await pumpScreen(
+      tester,
+      size: const Size(1024, 768),
+      portraitRotationEnabled: false,
+    );
+
+    final whiteKeys = tester
+        .widgetList<PianoKey>(find.byType(PianoKey))
+        .where((k) => !k.isBlack)
+        .toList();
+    expect(whiteKeys.length, inInclusiveRange(10, 14));
+
+    final whiteSize = tester.getSize(find.byWidget(whiteKeys.first));
+    expect(whiteSize.width, greaterThanOrEqualTo(70));
+    // Keyboard should consume most of the body (not leave a huge void).
+    expect(whiteSize.height, greaterThan(400));
+
+    // Badge should be large and readable (~70%+ of key width via text box).
+    final badge = find.text('C4');
+    expect(badge, findsOneWidget);
+    final badgeSize = tester.getSize(badge);
+    expect(badgeSize.width, greaterThanOrEqualTo(whiteSize.width * 0.45));
+    expect(badgeSize.height, greaterThanOrEqualTo(16));
+  });
+
+  testWidgets('desktop keyboard fills most vertical space', (tester) async {
+    await pumpScreen(
+      tester,
+      size: const Size(1440, 900),
+      portraitRotationEnabled: false,
+    );
+
+    final whiteKey = tester
+        .widgetList<PianoKey>(find.byType(PianoKey))
+        .firstWhere((k) => !k.isBlack);
+    final whiteSize = tester.getSize(find.byWidget(whiteKey));
+    expect(whiteSize.height, greaterThan(500));
+  });
 
   testWidgets('portrait with rotation ON wraps keyboard in RotatedBox',
       (tester) async {

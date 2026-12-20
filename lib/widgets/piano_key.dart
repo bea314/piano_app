@@ -136,18 +136,28 @@ class _WhiteKey extends StatelessWidget {
             if (label != null)
               LayoutBuilder(
                 builder: (context, constraints) {
-                  final compact = constraints.maxWidth < 36;
                   final hide = constraints.maxWidth < 22 ||
-                      constraints.maxHeight < 80;
+                      constraints.maxHeight < 70;
                   if (hide) return const SizedBox.shrink();
+                  final badgeW = (constraints.maxWidth * 0.78)
+                      .clamp(24.0, constraints.maxWidth - 4);
+                  final fontSize = (constraints.maxWidth * 0.34)
+                      .clamp(13.0, 24.0);
+                  final padV = (fontSize * 0.28).clamp(3.0, 8.0);
+                  final bottom = (constraints.maxHeight * 0.04)
+                      .clamp(6.0, 14.0);
                   return Align(
                     alignment: Alignment.bottomCenter,
                     child: Padding(
-                      padding: EdgeInsets.only(bottom: compact ? 5 : 8),
-                      child: _NoteBadge(
-                        label: label!,
-                        color: badgeColor,
-                        compact: compact,
+                      padding: EdgeInsets.only(bottom: bottom),
+                      child: SizedBox(
+                        width: badgeW,
+                        child: _NoteBadge(
+                          label: label!,
+                          color: badgeColor,
+                          fontSize: fontSize,
+                          verticalPadding: padV,
+                        ),
                       ),
                     ),
                   );
@@ -284,28 +294,31 @@ class _BlackKey extends StatelessWidget {
 class _NoteBadge extends StatelessWidget {
   final String label;
   final Color color;
-  final bool compact;
+  final double fontSize;
+  final double verticalPadding;
 
   const _NoteBadge({
     required this.label,
     required this.color,
-    required this.compact,
+    required this.fontSize,
+    required this.verticalPadding,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
+      alignment: Alignment.center,
       padding: EdgeInsets.symmetric(
-        horizontal: compact ? 4 : 6,
-        vertical: compact ? 1.5 : 2.5,
+        horizontal: 4,
+        vertical: verticalPadding,
       ),
       decoration: BoxDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(5),
+        borderRadius: BorderRadius.circular(fontSize * 0.45),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.12),
-            blurRadius: 1.5,
+            color: Colors.black.withValues(alpha: 0.14),
+            blurRadius: 2,
             offset: const Offset(0, 1),
           ),
         ],
@@ -313,12 +326,14 @@ class _NoteBadge extends StatelessWidget {
       child: Text(
         label,
         textAlign: TextAlign.center,
+        maxLines: 1,
+        overflow: TextOverflow.clip,
         style: TextStyle(
           color: PianoTheme.badgeText,
-          fontWeight: FontWeight.w700,
-          fontSize: compact ? 9 : 11,
+          fontWeight: FontWeight.w800,
+          fontSize: fontSize,
           height: 1.05,
-          letterSpacing: 0.1,
+          letterSpacing: 0.15,
         ),
       ),
     );

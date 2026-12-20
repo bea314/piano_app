@@ -9,10 +9,8 @@ import 'package:piano_app/models/piano_controller.dart';
 import 'package:piano_app/theme/piano_theme.dart';
 import 'package:piano_app/widgets/piano_screen.dart';
 
-/// Captures PNG screenshots of [PianoScreen] at multiple viewports.
-///
-/// Prefer real Flutter web screenshots for visual review; these are a
-/// fast fallback for CI / local layout checks.
+/// Widget-level screenshot fallback. Prefer real Flutter web captures for
+/// visual review (see docs/screenshots/).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -27,10 +25,11 @@ void main() {
   });
 
   for (final entry in <(String, Size, bool?)>[
+    ('widget-ipad-landscape', const Size(1024, 768), false),
+    ('widget-ipad-portrait', const Size(768, 1024), false),
     ('widget-mobile-portrait-rotation-on', const Size(390, 844), true),
-    ('widget-mobile-portrait-rotation-off', const Size(390, 844), false),
     ('widget-mobile-landscape', const Size(844, 390), true),
-    ('widget-desktop', const Size(1440, 900), true),
+    ('widget-desktop', const Size(1440, 900), false),
   ]) {
     testWidgets('screenshot ${entry.$1}', (tester) async {
       final view = tester.view;

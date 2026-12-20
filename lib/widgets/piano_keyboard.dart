@@ -34,12 +34,9 @@ class PianoKeyboard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final navH = showMiniMap ? PianoKeyboardLayout.navStripHeight : 0.0;
-    final keyAreaHeight =
-        (maxHeight - navH).clamp(0.0, double.infinity);
-    final visibleCount =
-        PianoKeyboardLayout.visibleWhiteKeyCount(maxWidth);
-    final maxStart =
-        PianoKeyboardSpec.maxStartWhiteIndex(visibleCount);
+    final keyAreaHeight = (maxHeight - navH).clamp(0.0, double.infinity);
+    final visibleCount = PianoKeyboardLayout.visibleWhiteKeyCount(maxWidth);
+    final maxStart = PianoKeyboardSpec.maxStartWhiteIndex(visibleCount);
     final start = startWhiteIndex.clamp(0, maxStart);
     final whites = PianoKeyboardSpec.whiteMidis
         .skip(start)
@@ -62,9 +59,13 @@ class PianoKeyboard extends StatelessWidget {
         .where((m) => m > firstMidi && m < lastMidi)
         .toList(growable: false);
 
+    // Fill the full allocated height (nav + keys) so large screens don't
+    // leave an empty void above a short keyboard.
+    final totalHeight = (navH + whiteKeyHeight).clamp(0.0, maxHeight);
+
     return SizedBox(
       width: maxWidth,
-      height: navH + whiteKeyHeight,
+      height: totalHeight,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -74,25 +75,22 @@ class PianoKeyboard extends StatelessWidget {
               visibleWhiteCount: whites.length,
               onStartWhiteIndexChanged: onStartWhiteIndexChanged,
             ),
-          ColoredBox(
-            color: PianoTheme.background,
-            child: SizedBox(
-              width: maxWidth,
-              height: whiteKeyHeight,
+          Expanded(
+            child: ColoredBox(
+              color: PianoTheme.background,
               child: Center(
                 child: SizedBox(
                   width: keyboardWidth,
-                  height: whiteKeyHeight,
+                  height: double.infinity,
                   child: Stack(
                     clipBehavior: Clip.none,
                     children: [
                       Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           for (final midi in whites)
                             SizedBox(
                               width: whiteKeyWidth,
-                              height: whiteKeyHeight,
                               child: PianoKey(
                                 isBlack: false,
                                 active: activeMidis.contains(midi),
@@ -110,8 +108,7 @@ class PianoKeyboard extends StatelessWidget {
                       for (final midi in blacks)
                         Builder(
                           builder: (context) {
-                            final pos =
-                                whites.indexWhere((w) => w > midi);
+                            final pos = whites.indexWhere((w) => w > midi);
                             if (pos <= 0) {
                               return const SizedBox.shrink();
                             }
