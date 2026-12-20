@@ -20,6 +20,34 @@ void main() {
     );
   }
 
+  Future<void> pumpScreen(
+    WidgetTester tester, {
+    required Size size,
+    bool? portraitRotationEnabled,
+  }) async {
+    await tester.binding.setSurfaceSize(size);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          if (portraitRotationEnabled != null)
+            pianoControllerProvider.overrideWith(
+              (ref) => PianoController(
+                portraitRotationEnabled: portraitRotationEnabled,
+              ),
+            ),
+        ],
+        child: MaterialApp(
+          theme: PianoTheme.dark,
+          home: const PianoScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+
   testWidgets('PianoKeyboard renders white keys with octave badges',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(800, 400));
@@ -44,7 +72,6 @@ void main() {
     expect(find.byType(PianoMiniMap), findsOneWidget);
     expect(find.byType(PianoKey), findsWidgets);
     expect(find.text('C4'), findsOneWidget);
-    // Black keys must not show sharp labels.
     expect(find.textContaining('#'), findsNothing);
   });
 
@@ -120,25 +147,21 @@ void main() {
     const Size(1024, 768), // tablet
     const Size(1440, 900), // desktop
   ]) {
-    testWidgets('PianoScreen lays out cleanly at ${size.width}x${size.height}',
+    testWidgets(
+        'PianoScreen shows exactly one keyboard at ${size.width}x${size.height}',
         (tester) async {
-      await tester.binding.setSurfaceSize(size);
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-
-      await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
-            home: PianoScreen(),
-          ),
-        ),
+      await pumpScreen(
+        tester,
+        size: size,
+        portraitRotationEnabled: false,
       );
-      await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(find.byType(PianoKeyboard), findsWidgets);
+      expect(find.byType(PianoKeyboard), findsOneWidget);
+      expect(find.byType(PianoMiniMap), findsOneWidget);
+      expect(find.byType(RotatedBox), findsNothing);
       expect(find.byType(PianoKey), findsWidgets);
 
-      // White keys should remain within comfort width.
       final whiteKey = tester
           .widgetList<PianoKey>(find.byType(PianoKey))
           .firstWhere((k) => !k.isBlack);
@@ -151,6 +174,64 @@ void main() {
       );
     });
   }
+
+  testWidgets('portrait with rotation ON wraps keyboard in RotatedBox',
+      (tester) async {
+    await pumpScreen(
+      tester,
+      size: const Size(390, 844),
+      portraitRotationEnabled: true,
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(PianoKeyboard), findsOneWidget);
+    expect(find.byType(PianoMiniMap), findsOneWidget);
+    expect(find.byType(RotatedBox), findsOneWidget);
+
+    final rotated = tester.widget<RotatedBox>(find.byType(RotatedBox));
+    expect(rotated.quarterTurns, 1);
+  });
+
+  testWidgets('portrait with rotation OFF keeps upright single keyboard',
+      (tester) async {
+    await pumpScreen(
+      tester,
+      size: const Size(390, 844),
+      portraitRotationEnabled: false,
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(PianoKeyboard), findsOneWidget);
+    expect(find.byType(RotatedBox), findsNothing);
+  });
+
+  testWidgets('landscape never rotates even when rotation toggle is on',
+      (tester) async {
+    await pumpScreen(
+      tester,
+      size: const Size(844, 390),
+      portraitRotationEnabled: true,
+    );
+
+    expect(find.byType(PianoKeyboard), findsOneWidget);
+    expect(find.byType(RotatedBox), findsNothing);
+  });
+
+  testWidgets('rotation toggle in chrome flips portrait rotation state',
+      (tester) async {
+    await pumpScreen(
+      tester,
+      size: const Size(390, 844),
+      portraitRotationEnabled: true,
+    );
+
+    expect(find.byType(RotatedBox), findsOneWidget);
+    await tester.tap(find.byTooltip('Portrait rotation on'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byType(RotatedBox), findsNothing);
+    expect(find.byTooltip('Portrait rotation off'), findsOneWidget);
+  });
 
   testWidgets('pressing a key updates active state via controller',
       (tester) async {
@@ -170,8 +251,8 @@ void main() {
                 body: PianoKeyboard(
                   maxWidth: 800,
                   maxHeight: 280,
-                  startWhiteIndex: state.lowerStartWhiteIndex,
-                  onStartWhiteIndexChanged: controller.setLowerStartWhiteIndex,
+                  startWhiteIndex: state.startWhiteIndex,
+                  onStartWhiteIndexChanged: controller.setStartWhiteIndex,
                   showLabels: true,
                   activeMidis: state.pressedKeys,
                   onKeyDown: controller.noteOn,
@@ -185,8 +266,6 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Tap the white PianoKey that owns the C4 badge (not the badge text —
-    // Listener is on the key, and pcm audio may not be initialized in tests).
     final c4Badge = find.text('C4');
     expect(c4Badge, findsOneWidget);
     final keyFinder = find.ancestor(

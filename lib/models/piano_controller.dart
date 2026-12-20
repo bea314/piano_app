@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../audio/piano_audio.dart';
@@ -5,52 +6,62 @@ import 'piano_keyboard_spec.dart';
 
 class PianoState {
   final Set<int> pressedKeys;
-  /// White-key index for the primary (bottom / single) row viewport.
-  final int lowerStartWhiteIndex;
-  /// White-key index for the upper row in dual-row mode.
-  final int upperStartWhiteIndex;
-  final bool dualRows;
+  /// White-key index for the single keyboard viewport.
+  final int startWhiteIndex;
+  /// When true in portrait, the keyboard is rotated 90° to play along the
+  /// long edge of the device. Ignored in landscape.
+  final bool portraitRotationEnabled;
   final bool showLabels;
 
   const PianoState({
     required this.pressedKeys,
-    this.lowerStartWhiteIndex = 16, // ~C3/C4 area (A0 white index 0)
-    this.upperStartWhiteIndex = 33, // higher octave viewport
-    this.dualRows = true,
+    this.startWhiteIndex = 16,
+    this.portraitRotationEnabled = true,
     this.showLabels = true,
   });
 
   PianoState copyWith({
     Set<int>? pressedKeys,
-    int? lowerStartWhiteIndex,
-    int? upperStartWhiteIndex,
-    bool? dualRows,
+    int? startWhiteIndex,
+    bool? portraitRotationEnabled,
     bool? showLabels,
   }) {
     return PianoState(
       pressedKeys: pressedKeys ?? this.pressedKeys,
-      lowerStartWhiteIndex:
-          lowerStartWhiteIndex ?? this.lowerStartWhiteIndex,
-      upperStartWhiteIndex:
-          upperStartWhiteIndex ?? this.upperStartWhiteIndex,
-      dualRows: dualRows ?? this.dualRows,
+      startWhiteIndex: startWhiteIndex ?? this.startWhiteIndex,
+      portraitRotationEnabled:
+          portraitRotationEnabled ?? this.portraitRotationEnabled,
       showLabels: showLabels ?? this.showLabels,
     );
   }
 }
 
 class PianoController extends StateNotifier<PianoState> {
-  PianoController() : super(_initialState());
+  PianoController({bool? portraitRotationEnabled})
+      : super(_initialState(portraitRotationEnabled: portraitRotationEnabled));
 
-  static PianoState _initialState() {
-    // Bottom ~C4, top ~A5 — matches the reference screenshot ranges.
-    final lower = PianoKeyboardSpec.nearestWhiteIndexAtOrBelow(60); // C4
-    final upper = PianoKeyboardSpec.nearestWhiteIndexAtOrBelow(81); // A5
+  static PianoState _initialState({bool? portraitRotationEnabled}) {
+    final start = PianoKeyboardSpec.nearestWhiteIndexAtOrBelow(60); // C4
     return PianoState(
       pressedKeys: {},
-      lowerStartWhiteIndex: lower,
-      upperStartWhiteIndex: upper,
+      startWhiteIndex: start,
+      portraitRotationEnabled:
+          portraitRotationEnabled ?? _rotationFromQueryOrDefault(),
     );
+  }
+
+  /// Web screenshot / deep-link hook: `?rotation=off` disables portrait
+  /// rotation; otherwise defaults to enabled.
+  static bool _rotationFromQueryOrDefault() {
+    if (!kIsWeb) return true;
+    try {
+      final value = Uri.base.queryParameters['rotation']?.toLowerCase();
+      if (value == 'off' || value == '0' || value == 'false') return false;
+      if (value == 'on' || value == '1' || value == 'true') return true;
+    } catch (_) {
+      // Ignore malformed URIs and keep the default.
+    }
+    return true;
   }
 
   void noteOn(int midi) {
@@ -77,25 +88,21 @@ class PianoController extends StateNotifier<PianoState> {
     state = state.copyWith(pressedKeys: {});
   }
 
-  void setLowerStartWhiteIndex(int index) {
+  void setStartWhiteIndex(int index) {
     final clamped = index.clamp(0, PianoKeyboardSpec.whiteKeyCount - 1);
-    if (clamped == state.lowerStartWhiteIndex) return;
-    state = state.copyWith(lowerStartWhiteIndex: clamped);
+    if (clamped == state.startWhiteIndex) return;
+    state = state.copyWith(startWhiteIndex: clamped);
   }
 
-  void setUpperStartWhiteIndex(int index) {
-    final clamped = index.clamp(0, PianoKeyboardSpec.whiteKeyCount - 1);
-    if (clamped == state.upperStartWhiteIndex) return;
-    state = state.copyWith(upperStartWhiteIndex: clamped);
+  void togglePortraitRotation() {
+    state = state.copyWith(
+      portraitRotationEnabled: !state.portraitRotationEnabled,
+    );
   }
 
-  void toggleDualRows() {
-    state = state.copyWith(dualRows: !state.dualRows);
-  }
-
-  void setDualRows(bool value) {
-    if (value == state.dualRows) return;
-    state = state.copyWith(dualRows: value);
+  void setPortraitRotationEnabled(bool value) {
+    if (value == state.portraitRotationEnabled) return;
+    state = state.copyWith(portraitRotationEnabled: value);
   }
 
   void toggleLabels() {

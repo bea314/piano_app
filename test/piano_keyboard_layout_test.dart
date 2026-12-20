@@ -21,7 +21,6 @@ void main() {
         final keyW = PianoKeyboardLayout.whiteKeyWidth(width, count);
         expect(keyW, greaterThanOrEqualTo(PianoKeyboardLayout.minWhiteKeyWidth));
         expect(keyW, lessThanOrEqualTo(PianoKeyboardLayout.maxWhiteKeyWidth));
-        // Keys should approximately fill the viewport.
         expect(keyW * count, closeTo(width, width * 0.02 + 1));
       }
     });
@@ -46,44 +45,50 @@ void main() {
       expect(left, 110); // 3*40 - 10
     });
 
-    test('canUseDualRows requires enough vertical space', () {
-      expect(PianoKeyboardLayout.canUseDualRows(200), isFalse);
-      expect(PianoKeyboardLayout.canUseDualRows(346), isTrue); // phone landscape body
-      expect(PianoKeyboardLayout.canUseDualRows(400), isTrue);
-    });
-
-    test('preferDualForViewport keeps phone portrait single-row', () {
+    test('shouldRotateKeyboard only in portrait when enabled', () {
       expect(
-        PianoKeyboardLayout.preferDualForViewport(
+        PianoKeyboardLayout.shouldRotateKeyboard(
           width: 390,
           height: 800,
-          userWantsDual: true,
+          portraitRotationEnabled: true,
+        ),
+        isTrue,
+      );
+      expect(
+        PianoKeyboardLayout.shouldRotateKeyboard(
+          width: 390,
+          height: 800,
+          portraitRotationEnabled: false,
         ),
         isFalse,
       );
       expect(
-        PianoKeyboardLayout.preferDualForViewport(
+        PianoKeyboardLayout.shouldRotateKeyboard(
           width: 844,
-          height: 346,
-          userWantsDual: true,
+          height: 390,
+          portraitRotationEnabled: true,
         ),
-        isTrue,
+        isFalse,
       );
       expect(
-        PianoKeyboardLayout.preferDualForViewport(
-          width: 768,
-          height: 1024,
-          userWantsDual: true,
+        PianoKeyboardLayout.shouldRotateKeyboard(
+          width: 1440,
+          height: 900,
+          portraitRotationEnabled: true,
         ),
-        isTrue,
+        isFalse,
       );
     });
 
-    test('whiteKeyHeight clamps to min/max', () {
-      expect(
-        PianoKeyboardLayout.whiteKeyHeight(50),
-        PianoKeyboardLayout.minWhiteKeyHeight,
-      );
+    test('isPortrait matches height > width', () {
+      expect(PianoKeyboardLayout.isPortrait(390, 844), isTrue);
+      expect(PianoKeyboardLayout.isPortrait(844, 390), isFalse);
+      expect(PianoKeyboardLayout.isPortrait(800, 800), isFalse);
+    });
+
+    test('whiteKeyHeight clamps to min/max without overflowing', () {
+      // Tight layouts shrink below the comfort min rather than overflowing.
+      expect(PianoKeyboardLayout.whiteKeyHeight(50), 50);
       expect(
         PianoKeyboardLayout.whiteKeyHeight(900),
         PianoKeyboardLayout.maxWhiteKeyHeight,

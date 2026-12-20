@@ -17,7 +17,18 @@ class PianoKeyboardLayout {
 
   static const double miniMapHeight = 28;
   static const double navStripHeight = 36;
-  static const double dualRowGap = 4;
+
+  static bool isPortrait(double width, double height) => height > width;
+
+  /// Portrait + user toggle → rotate the single keyboard 90° so keys run
+  /// along the long edge of the phone.
+  static bool shouldRotateKeyboard({
+    required double width,
+    required double height,
+    required bool portraitRotationEnabled,
+  }) {
+    return portraitRotationEnabled && isPortrait(width, height);
+  }
 
   /// How many white keys fit comfortably in [maxWidth].
   static int visibleWhiteKeyCount(double maxWidth) {
@@ -55,31 +66,11 @@ class PianoKeyboardLayout {
   }
 
   /// Height for one keyboard row given available row height (keys only).
+  /// Never exceeds [availableHeight] (avoids overflow in tight layouts).
   static double whiteKeyHeight(double availableHeight) {
+    if (availableHeight <= 0) return 0;
+    if (availableHeight < minWhiteKeyHeight) return availableHeight;
     return availableHeight.clamp(minWhiteKeyHeight, maxWhiteKeyHeight);
-  }
-
-  /// Whether dual rows fit without crushing key height.
-  static bool canUseDualRows(double bodyHeight) {
-    // Two full keyboard widgets (nav + keys) + gap between rows.
-    final perRow = (bodyHeight - dualRowGap) / 2;
-    final keyHeight = perRow - navStripHeight;
-    return keyHeight >= 100;
-  }
-
-  /// Phone portrait stays on a single tall row unless the user has room
-  /// for comfortable dual keyboards (tablet-class width).
-  static bool preferDualForViewport({
-    required double width,
-    required double height,
-    required bool userWantsDual,
-  }) {
-    if (!userWantsDual) return false;
-    if (!canUseDualRows(height)) return false;
-    final isLandscape = width > height;
-    if (isLandscape) return true;
-    // Portrait: dual only on wider tablets.
-    return width >= 600;
   }
 
   static double blackKeyWidth(double whiteWidth) =>

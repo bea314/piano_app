@@ -5,16 +5,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:piano_app/models/piano_controller.dart';
 import 'package:piano_app/theme/piano_theme.dart';
 import 'package:piano_app/widgets/piano_screen.dart';
 
 /// Captures PNG screenshots of [PianoScreen] at multiple viewports.
 ///
-/// `flutter test test/piano_visual_screenshots_test.dart`
+/// Prefer real Flutter web screenshots for visual review; these are a
+/// fast fallback for CI / local layout checks.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  // Prefer agent artifacts dir when present; otherwise write beside the test.
   final outDir = Directory(
     Directory('/opt/cursor/artifacts').existsSync()
         ? '/opt/cursor/artifacts/piano-keys'
@@ -25,11 +26,11 @@ void main() {
     outDir.createSync(recursive: true);
   });
 
-  for (final entry in <(String, Size)>[
-    ('mobile-portrait-390x844', const Size(390, 844)),
-    ('mobile-landscape-844x390', const Size(844, 390)),
-    ('tablet-1024x768', const Size(1024, 768)),
-    ('desktop-1440x900', const Size(1440, 900)),
+  for (final entry in <(String, Size, bool?)>[
+    ('widget-mobile-portrait-rotation-on', const Size(390, 844), true),
+    ('widget-mobile-portrait-rotation-off', const Size(390, 844), false),
+    ('widget-mobile-landscape', const Size(844, 390), true),
+    ('widget-desktop', const Size(1440, 900), true),
   ]) {
     testWidgets('screenshot ${entry.$1}', (tester) async {
       final view = tester.view;
@@ -41,6 +42,12 @@ void main() {
 
       await tester.pumpWidget(
         ProviderScope(
+          overrides: [
+            if (entry.$3 != null)
+              pianoControllerProvider.overrideWith(
+                (ref) => PianoController(portraitRotationEnabled: entry.$3),
+              ),
+          ],
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
             theme: PianoTheme.dark,
@@ -51,7 +58,6 @@ void main() {
           ),
         ),
       );
-      // Avoid pumpAndSettle — focus / icon themes can keep the scheduler busy.
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 

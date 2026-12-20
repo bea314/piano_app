@@ -42,7 +42,8 @@ abstract final class PianoComputerKeyboard {
     final offset = _semitoneOffsets[key];
     if (offset == null) return null;
 
-    final start = startWhiteIndex.clamp(0, PianoKeyboardSpec.whiteKeyCount - 1);
+    final start =
+        startWhiteIndex.clamp(0, PianoKeyboardSpec.whiteKeyCount - 1);
     var rootMidi = PianoKeyboardSpec.whiteMidis[start];
     // Snap to C for a predictable QWERTY layout.
     while (rootMidi > PianoKeyboardSpec.firstMidi && rootMidi % 12 != 0) {

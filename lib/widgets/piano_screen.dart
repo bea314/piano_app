@@ -10,7 +10,7 @@ import 'piano_computer_keyboard.dart';
 import 'piano_keyboard.dart';
 import 'piano_keyboard_layout.dart';
 
-/// Shared shell: chrome bar, dual/single keyboard rows (all platforms).
+/// Shared shell: chrome bar + a single keyboard (all platforms).
 class PianoScreen extends ConsumerStatefulWidget {
   const PianoScreen({super.key});
 
@@ -38,15 +38,15 @@ class _PianoScreenState extends ConsumerState<PianoScreen> {
 
   KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
     final controller = ref.read(pianoControllerProvider.notifier);
-    final start = ref.read(pianoControllerProvider).lowerStartWhiteIndex;
+    final start = ref.read(pianoControllerProvider).startWhiteIndex;
 
     if (event is KeyDownEvent) {
       if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
-        controller.setLowerStartWhiteIndex(start - 1);
+        controller.setStartWhiteIndex(start - 1);
         return KeyEventResult.handled;
       }
       if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
-        controller.setLowerStartWhiteIndex(start + 1);
+        controller.setStartWhiteIndex(start + 1);
         return KeyEventResult.handled;
       }
       if (_keysHeld.contains(event.logicalKey)) {
@@ -91,71 +91,59 @@ class _PianoScreenState extends ConsumerState<PianoScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _ChromeBar(
-                dualRows: state.dualRows,
+                portraitRotationEnabled: state.portraitRotationEnabled,
                 showLabels: state.showLabels,
-                onToggleDual: controller.toggleDualRows,
+                onToggleRotation: controller.togglePortraitRotation,
                 onToggleLabels: controller.toggleLabels,
               ),
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    final useDual = PianoKeyboardLayout.preferDualForViewport(
+                    final rotate = PianoKeyboardLayout.shouldRotateKeyboard(
                       width: constraints.maxWidth,
                       height: constraints.maxHeight,
-                      userWantsDual: state.dualRows,
+                      portraitRotationEnabled: state.portraitRotationEnabled,
                     );
 
-                    if (!useDual) {
-                      return Align(
-                        alignment: Alignment.bottomCenter,
-                        child: PianoKeyboard(
-                          maxWidth: constraints.maxWidth,
-                          maxHeight: constraints.maxHeight,
-                          startWhiteIndex: state.lowerStartWhiteIndex,
-                          onStartWhiteIndexChanged:
-                              controller.setLowerStartWhiteIndex,
-                          showLabels: state.showLabels,
-                          activeMidis: state.pressedKeys,
-                          onKeyDown: controller.noteOn,
-                          onKeyUp: controller.noteOff,
+                    if (rotate) {
+                      // Lay out as landscape-along-height, then rotate 90° CW
+                      // so keys span the phone's long edge with no overflow.
+                      final childWidth = constraints.maxHeight;
+                      final childHeight = constraints.maxWidth;
+                      return Center(
+                        child: RotatedBox(
+                          quarterTurns: 1,
+                          child: SizedBox(
+                            width: childWidth,
+                            height: childHeight,
+                            child: PianoKeyboard(
+                              maxWidth: childWidth,
+                              maxHeight: childHeight,
+                              startWhiteIndex: state.startWhiteIndex,
+                              onStartWhiteIndexChanged:
+                                  controller.setStartWhiteIndex,
+                              showLabels: state.showLabels,
+                              activeMidis: state.pressedKeys,
+                              onKeyDown: controller.noteOn,
+                              onKeyUp: controller.noteOff,
+                            ),
+                          ),
                         ),
                       );
                     }
 
-                    final gap = PianoKeyboardLayout.dualRowGap;
-                    final rowHeight = (constraints.maxHeight - gap) / 2;
-                    return Column(
-                      children: [
-                        SizedBox(
-                          height: rowHeight,
-                          child: PianoKeyboard(
-                            maxWidth: constraints.maxWidth,
-                            maxHeight: rowHeight,
-                            startWhiteIndex: state.upperStartWhiteIndex,
-                            onStartWhiteIndexChanged:
-                                controller.setUpperStartWhiteIndex,
-                            showLabels: state.showLabels,
-                            activeMidis: state.pressedKeys,
-                            onKeyDown: controller.noteOn,
-                            onKeyUp: controller.noteOff,
-                          ),
-                        ),
-                        SizedBox(height: gap),
-                        SizedBox(
-                          height: rowHeight,
-                          child: PianoKeyboard(
-                            maxWidth: constraints.maxWidth,
-                            maxHeight: rowHeight,
-                            startWhiteIndex: state.lowerStartWhiteIndex,
-                            onStartWhiteIndexChanged:
-                                controller.setLowerStartWhiteIndex,
-                            showLabels: state.showLabels,
-                            activeMidis: state.pressedKeys,
-                            onKeyDown: controller.noteOn,
-                            onKeyUp: controller.noteOff,
-                          ),
-                        ),
-                      ],
+                    return Align(
+                      alignment: Alignment.bottomCenter,
+                      child: PianoKeyboard(
+                        maxWidth: constraints.maxWidth,
+                        maxHeight: constraints.maxHeight,
+                        startWhiteIndex: state.startWhiteIndex,
+                        onStartWhiteIndexChanged: controller.setStartWhiteIndex,
+                        showLabels: state.showLabels,
+                        activeMidis: state.pressedKeys,
+                        onKeyDown: controller.noteOn,
+                        onKeyUp: controller.noteOff,
+                      ),
                     );
                   },
                 ),
@@ -169,15 +157,15 @@ class _PianoScreenState extends ConsumerState<PianoScreen> {
 }
 
 class _ChromeBar extends StatelessWidget {
-  final bool dualRows;
+  final bool portraitRotationEnabled;
   final bool showLabels;
-  final VoidCallback onToggleDual;
+  final VoidCallback onToggleRotation;
   final VoidCallback onToggleLabels;
 
   const _ChromeBar({
-    required this.dualRows,
+    required this.portraitRotationEnabled,
     required this.showLabels,
-    required this.onToggleDual,
+    required this.onToggleRotation,
     required this.onToggleLabels,
   });
 
@@ -219,11 +207,17 @@ class _ChromeBar extends StatelessWidget {
               ],
               const Spacer(),
               IconButton(
-                tooltip: dualRows ? 'Single keyboard' : 'Dual keyboards',
-                onPressed: onToggleDual,
+                tooltip: portraitRotationEnabled
+                    ? 'Portrait rotation on'
+                    : 'Portrait rotation off',
+                onPressed: onToggleRotation,
                 icon: Icon(
-                  dualRows ? Icons.view_agenda : Icons.view_stream,
-                  color: dualRows ? PianoTheme.accent : const Color(0xFFD1D5DB),
+                  portraitRotationEnabled
+                      ? Icons.screen_rotation
+                      : Icons.screen_lock_portrait,
+                  color: portraitRotationEnabled
+                      ? PianoTheme.accent
+                      : const Color(0xFFD1D5DB),
                 ),
               ),
               IconButton(
