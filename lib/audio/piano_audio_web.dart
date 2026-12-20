@@ -5,7 +5,9 @@ import 'package:web/web.dart';
 import 'piano_audio_common.dart';
 import 'piano_synthesis.dart';
 
-const _scriptBufferSize = 4096;
+/// Smaller ScriptProcessor buffer for lower latency (Safari/Chrome/iOS Web).
+/// 1024 frames ≈ 23 ms at 44.1 kHz — reliable fallback without AudioWorklet.
+const _scriptBufferSize = 1024;
 
 AudioContext? _ctx;
 ScriptProcessorNode? _processor;
@@ -16,9 +18,8 @@ PianoAudioBackend get pianoAudioBackend => PianoAudioBackend.webAudio;
 String get pianoAudioBackendLabel => labelForBackend(pianoAudioBackend);
 
 Future<void> pianoInit(int sampleRate) async {
-  _synth.sampleRate = sampleRate;
-  _synth.t = 0;
-  _synth.activeNotes.clear();
+  _synth.sampleRate = sampleRate == 0 ? kPianoSampleRate : sampleRate;
+  _synth.clear();
   _ctx = AudioContext();
 }
 
@@ -32,7 +33,7 @@ void pianoStart() {
     final output =
         (event as AudioProcessingEvent).outputBuffer.getChannelData(0).toDart;
     for (var i = 0; i < output.length; i++) {
-      output[i] = _synth.nextSampleFloat().clamp(-1.0, 1.0);
+      output[i] = _synth.nextSampleFloat();
     }
   }).toJS;
   _processor!.connect(ctx.destination);
@@ -40,7 +41,7 @@ void pianoStart() {
 }
 
 void pianoStop() {
-  _synth.activeNotes.clear();
+  _synth.clear();
   _processor?.disconnect();
   _processor = null;
   _ctx?.close();
@@ -53,9 +54,9 @@ void _ensureRunning() {
 
 void pianoNoteOn(int midi) {
   _ensureRunning();
-  _synth.activeNotes.add(midi);
+  _synth.noteOn(midi);
 }
 
 void pianoNoteOff(int midi) {
-  _synth.activeNotes.remove(midi);
+  _synth.noteOff(midi);
 }

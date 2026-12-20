@@ -3,37 +3,34 @@ import 'package:flutter/material.dart';
 import '../theme/piano_theme.dart';
 
 /// Realistic 3D-shaded piano key matching the product reference.
+///
+/// Touch/pointer handling lives in [PianoKeyboard] (true multi-touch by
+/// `pointerId`); this widget is visual-only.
 class PianoKey extends StatelessWidget {
+  final int midi;
   final bool isBlack;
   final bool active;
   final String? label;
   final Color? badgeColor;
-  final VoidCallback onDown;
-  final VoidCallback onUp;
 
   const PianoKey({
     super.key,
+    required this.midi,
     required this.isBlack,
     required this.active,
     required this.label,
     this.badgeColor,
-    required this.onDown,
-    required this.onUp,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Listener(
-      behavior: HitTestBehavior.opaque,
-      onPointerDown: (_) => onDown(),
-      onPointerUp: (_) => onUp(),
-      onPointerCancel: (_) => onUp(),
-      child: isBlack ? _BlackKey(active: active) : _WhiteKey(
-        active: active,
-        label: label,
-        badgeColor: badgeColor ?? PianoTheme.octaveBadgeColor(4),
-      ),
-    );
+    return isBlack
+        ? _BlackKey(active: active)
+        : _WhiteKey(
+            active: active,
+            label: label,
+            badgeColor: badgeColor ?? PianoTheme.octaveBadgeColor(4),
+          );
   }
 }
 
