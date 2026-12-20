@@ -4,8 +4,9 @@ import 'package:flutter_pcm_sound/flutter_pcm_sound.dart';
 
 import 'piano_synthesis.dart';
 
-const _feedThreshold = 8000;
-const _feedSize = 4096;
+/// Smaller feed chunks / threshold for snappier note response without starvation.
+const _feedThreshold = 2048;
+const _feedSize = 1024;
 
 final PianoSynthesis _synth = PianoSynthesis();
 
@@ -14,8 +15,7 @@ Future<void> pcmPianoInit(
   bool preferIosPlayback = false,
 }) async {
   _synth.sampleRate = sampleRate;
-  _synth.t = 0;
-  _synth.activeNotes.clear();
+  _synth.clear();
   await FlutterPcmSound.setLogLevel(LogLevel.error);
   await FlutterPcmSound.setup(
     sampleRate: sampleRate,
@@ -34,23 +34,23 @@ void pcmPianoStart() {
 }
 
 void pcmPianoStop() {
-  _synth.activeNotes.clear();
+  _synth.clear();
   unawaited(FlutterPcmSound.release());
 }
 
 void pcmPianoNoteOn(int midi) {
-  _synth.activeNotes.add(midi);
+  _synth.noteOn(midi);
 }
 
 void pcmPianoNoteOff(int midi) {
-  _synth.activeNotes.remove(midi);
+  _synth.noteOff(midi);
 }
 
 void _onFeed(int remainingFrames) {
   final buffer = PcmArrayInt16.zeros(count: _feedSize);
   for (var i = 0; i < buffer.count; i++) {
-    final s = _synth.nextSampleFloat().clamp(-1.0, 1.0);
-    buffer[i] = (s * 32767).round();
+    final s = _synth.nextSampleFloat();
+    buffer[i] = (s * 32767).round().clamp(-32768, 32767);
   }
   unawaited(FlutterPcmSound.feed(buffer));
 }
